@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARTCare — Current ART (Visit)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eff5fa; color: #142b43; font: 16px/1.5 system-ui, sans-serif; }
+  header { background: #12334e; color: white; padding: 14px max(16px, calc((100% - 720px)/2)); font-size: 21px; font-weight: 750; }
+  main { max-width: 752px; margin: 22px auto; padding: 0 16px; }
+  h1 { margin: 0; font-size: clamp(24px, 5vw, 32px); }
+  p { margin: 4px 0 16px; color: #435a71; }
+  form { background: white; border: 1px solid #cadbe8; border-radius: 14px; overflow: hidden; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+  h2 { margin: 0; font-size: 17px; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  th, td { padding: 6px 14px; text-align: left; }
+  th { background: #e4eff8; color: #244a67; }
+  td { height: 47px; border-top: 1px solid #dfe9f0; }
+  tr:has(input:checked), tr.selected { background: #eef9f6; }
+  label { display: flex; align-items: center; gap: 9px; min-height: 34px; cursor: pointer; font-weight: 650; }
+  input { width: 18px; height: 18px; margin: 0; accent-color: #087768; }
+  select, button { min-height: 34px; border: 1px solid #8aa7bc; border-radius: 7px; padding: 4px 7px; font: inherit; color: inherit; background: white; cursor: pointer; }
+  select { width: 100%; }
+  :focus-visible { outline: 2px solid #006e9a; outline-offset: 2px; }
+  .placeholder { color: #597487; }
+  #other-row { border-top: 2px solid #cadbe8; }
+  @media (max-width: 420px) {
+    th, td { padding-left: 9px; padding-right: 9px; }
+    select, button { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>ARTCare</header>
+<main>
+  <h1>Current ART (Visit)</h1>
+  <p>Check a drug to show its strength options.</p>
+  <form>
+    <div class="toolbar">
+      <h2 id="medications">Medications</h2>
+      <button type="reset">Clear selections</button>
+    </div>
+    <table aria-labelledby="medications">
+      <thead><tr><th scope="col">Drug</th><th scope="col">Strength</th></tr></thead>
+      <tbody>
+        <tr id="other-row">
+          <td><select id="other" aria-label="Other drug"><option value="">Select other drug</option></select></td>
+          <td id="other-strength"><span class="placeholder" aria-hidden="true">—</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </form>
+</main>
+<script>
+  const drugs = [
+    ['ABC', ['60', '120', '300']],
+    ['AZT', ['60', '300']],
+    ['3TC', ['30', '60', '150', '300']],
+    ['FTC', ['200']],
+    ['ATV/r', ['300/100']],
+    ['LPV/r', ['40/10', '80/20', '100/25', '200/50']],
+    ['NVP', ['50', '200']]
+  ];
+  const otherDrugs = { TDF: ['300'], DTG: ['10', '50'], EFV: ['200', '400', '600'] };
+
+  function strengthSelect(drug, strengths) {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', drug + ' strength');
+    select.add(new Option('Select strength', ''));
+    for (const strength of strengths) select.add(new Option(strength + ' mg', strength));
+    return select;
+  }
+
+  const otherRow = document.getElementById('other-row');
+  const refreshRows = [];
+  for (const [drug, strengths] of drugs) {
+    const row = document.createElement('tr');
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    label.append(checkbox, drug);
+    row.insertCell().append(label);
+
+    const placeholder = document.createElement('span');
+    placeholder.className = 'placeholder';
+    placeholder.setAttribute('aria-hidden', 'true');
+    placeholder.textContent = '—';
+    const select = strengthSelect(drug, strengths);
+    row.insertCell().append(placeholder, select);
+
+    function refresh() {
+      select.hidden = !checkbox.checked;
+      placeholder.hidden = checkbox.checked;
+      if (!checkbox.checked) select.value = '';
+    }
+    checkbox.addEventListener('change', refresh);
+    refreshRows.push(refresh);
+    refresh();
+    otherRow.before(row);
+  }
+
+  const other = document.getElementById('other');
+  const otherStrength = document.getElementById('other-strength');
+  const otherPlaceholder = otherStrength.firstElementChild;
+  for (const drug of Object.keys(otherDrugs)) other.add(new Option(drug, drug));
+
+  function refreshOther() {
+    otherRow.classList.toggle('selected', Boolean(other.value));
+    otherStrength.replaceChildren(
+      other.value ? strengthSelect(other.value, otherDrugs[other.value]) : otherPlaceholder
+    );
+  }
+
+  other.addEventListener('change', refreshOther);
+  document.querySelector('form').addEventListener('reset', () => {
+    requestAnimationFrame(() => {
+      refreshRows.forEach(refresh => refresh());
+      refreshOther();
+    });
+  });
+</script>
+</body>
+</html>
